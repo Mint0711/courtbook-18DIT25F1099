@@ -19,32 +19,90 @@ $errors = [];
 $totalFee = null;
 
 $courtId = '';
+$bookingDate = '';
 $startTime = '';
-$hours = 1;
+$hours = '1';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $courtId = trim((string) ($_POST['courtId'] ?? ''));
-    $startTime = trim((string) ($_POST['startTime'] ?? ''));
-    $hours = (int) ($_POST['hours'] ?? 0);
+    $courtId = trim((string) filter_input(INPUT_POST, 'courtId'));
+    $bookingDate = trim((string) filter_input(INPUT_POST, 'bookingDate'));
+    $startTime = trim((string) filter_input(INPUT_POST, 'startTime'));
+    $hours = trim((string) filter_input(INPUT_POST, 'hours'));
 
-    try {
-        $totalFee = $feeCalculator->calculateBookingFee(
-            $courtId,
-            $startTime,
-            $hours
-        );
+    // Validate court
+    if ($courtId === '' || !isset($courts[$courtId])) {
+        $errors[] = 'Please select a valid court.';
+    }
 
-    } catch (InvalidArgumentException $exception) {
+    // Validate booking date
+    $dateObject = DateTimeImmutable::createFromFormat(
+        '!Y-m-d',
+        $bookingDate
+    );
 
-        $errors[] = 'Invalid booking details. Please check your selection.';
+    if (
+        !$dateObject ||
+        $dateObject->format('Y-m-d') !== $bookingDate
+    ) {
+        $errors[] = 'Please enter a valid booking date.';
+    } elseif ($dateObject < new DateTimeImmutable('today')) {
+        $errors[] = 'Booking date cannot be in the past.';
+    }
 
-        error_log(
-            date('Y-m-d H:i:s') . ' - ' .
-            $exception->getMessage() . PHP_EOL,
-            3,
-            __DIR__ . '/logs/app.log'
-        );
+    // Validate start time
+    if (!preg_match('/^(0[8-9]|1[0-9]|2[0-1]):00$/', $startTime)) {
+        $errors[] = 'Start time must be a full hour between 08:00 and 21:00.';
+    }
+
+    // Validate duration
+    if (
+        filter_var(
+            $hours,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 4]]
+        ) === false
+    ) {
+        $errors[] = 'Number of hours must be between 1 and 4.';
+    }
+
+    // Validate closing time
+    if (
+        preg_match('/^(0[8-9]|1[0-9]|2[0-1]):00$/', $startTime) &&
+        filter_var(
+            $hours,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 4]]
+        ) !== false
+    ) {
+        $startHour = (int) substr($startTime, 0, 2);
+
+        if ($startHour + (int) $hours > 22) {
+            $errors[] = 'Booking must end by 22:00.';
+        }
+    }
+
+    // Calculate fee only if input is valid
+    if (empty($errors)) {
+
+        try {
+            $totalFee = $feeCalculator->calculateBookingFee(
+                $courtId,
+                $startTime,
+                (int) $hours
+            );
+
+        } catch (InvalidArgumentException $exception) {
+
+            $errors[] = 'Invalid booking details. Please check your selection.';
+
+            error_log(
+                date('Y-m-d H:i:s') . ' - ' .
+                $exception->getMessage() . PHP_EOL,
+                3,
+                __DIR__ . '/logs/app.log'
+            );
+        }
     }
 }
 
@@ -55,117 +113,91 @@ require_once __DIR__ . '/includes/header.php';
 
     <h2>Book a Court</h2>
 
-    <?php foreach ($errors as $error): ?>
+    <?php if (!empty($errors)): ?>
         <div class="alert alert-danger">
-            <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+            <strong>Please correct the following errors:</strong>
+            <ul class="mb-0">
+                <?php foreach ($errors as $error): ?>
+                    <li><?= escapeHtml($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
         </div>
-    <?php endforeach; ?>
+    <?php endif; ?>
 
-    <form method="POST">
+    <form method="POST" novalidate>
 
-        <!-- SELECT COURT -->
+        <!-- COURT -->
         <div class="mb-3">
-            <label for="courtId" class="form-label">
-                Select Court
-            </label>
+            <label for="courtId" class="form-label">Select Court</label>
 
-            <select
-                name="courtId"
-                id="courtId"
-                class="form-select"
-                required
-            >
+            <select name="courtId" id="courtId" class="form-select">
                 <option value="">Choose a court</option>
 
                 <?php foreach ($courts as $court): ?>
-                    <option
-                        value="<?= escapeHtml($court['id']) ?>"
-                        <?= $courtId === $court['id'] ? 'selected' : '' ?>
-                    >
+                    <option value="<?= escapeHtml($court['id']) ?>"
+                        <?= $courtId === $court['id'] ? 'selected' : '' ?>>
                         <?= escapeHtml($court['name']) ?>
                     </option>
                 <?php endforeach; ?>
-
             </select>
         </div>
 
-        <!-- START TIME DROPDOWN -->
+        <!-- BOOKING DATE -->
         <div class="mb-3">
-            <label for="startTime" class="form-label">
-                Start Time
-            </label>
+            <label for="bookingDate" class="form-label">Booking Date</label>
 
-            <select
-                name="startTime"
-                id="startTime"
-                class="form-select"
-                required
+            <input
+                type="date"
+                name="bookingDate"
+                id="bookingDate"
+                class="form-control"
+                value="<?= escapeHtml($bookingDate) ?>"
             >
+        </div>
+
+        <!-- START TIME -->
+        <div class="mb-3">
+            <label for="startTime" class="form-label">Start Time</label>
+
+            <select name="startTime" id="startTime" class="form-select">
                 <option value="">Choose start time</option>
 
                 <?php for ($hour = 8; $hour <= 21; $hour++): ?>
+                    <?php $time = sprintf('%02d:00', $hour); ?>
 
-                    <?php
-                    $time = sprintf('%02d:00', $hour);
-                    ?>
-
-                    <option
-                        value="<?= $time ?>"
-                        <?= $startTime === $time ? 'selected' : '' ?>
-                    >
+                    <option value="<?= $time ?>"
+                        <?= $startTime === $time ? 'selected' : '' ?>>
                         <?= $time ?>
                     </option>
-
                 <?php endfor; ?>
-
             </select>
         </div>
 
         <!-- NUMBER OF HOURS -->
         <div class="mb-3">
-            <label for="hours" class="form-label">
-                Number of Hours
-            </label>
+            <label for="hours" class="form-label">Number of Hours</label>
 
-            <select
-                name="hours"
-                id="hours"
-                class="form-select"
-                required
-            >
-
+            <select name="hours" id="hours" class="form-select">
                 <?php for ($i = 1; $i <= 4; $i++): ?>
-
-                    <option
-                        value="<?= $i ?>"
-                        <?= $hours === $i ? 'selected' : '' ?>
-                    >
+                    <option value="<?= $i ?>"
+                        <?= $hours === (string) $i ? 'selected' : '' ?>>
                         <?= $i ?> hour(s)
                     </option>
-
                 <?php endfor; ?>
-
             </select>
         </div>
 
-        <!-- CALCULATE BUTTON -->
         <button type="submit" class="btn btn-primary">
             Calculate Fee
         </button>
 
     </form>
 
-    <!-- DISPLAY TOTAL FEE -->
     <?php if ($totalFee !== null): ?>
-
         <div class="alert alert-success mt-4">
-
             <strong>Total Fee:</strong>
-
             RM<?= number_format($totalFee, 2) ?>
-
         </div>
-
     <?php endif; ?>
 
 </div>
