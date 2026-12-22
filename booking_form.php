@@ -19,6 +19,14 @@ $errors = [];
 $totalFee = null;
 
 $courtId = '';
+
+if (
+    isset($_COOKIE['preferred_court']) &&
+    is_string($_COOKIE['preferred_court']) &&
+    isset($courts[$_COOKIE['preferred_court']])
+) {
+    $courtId = $_COOKIE['preferred_court'];
+}
 $bookingDate = '';
 $startTime = '';
 $hours = '1';
@@ -91,6 +99,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $startTime,
                 (int) $hours
             );
+
+            // Initialize the cart if necessary
+if (!isset($_SESSION['cart'])) {
+    $_SESSION['cart'] = [];
+}
+
+// Store the valid booking
+$_SESSION['cart'][] = [
+    'courtId' => $courtId,
+    'courtName' => $courts[$courtId]['name'],
+    'date' => $bookingDate,
+    'startTime' => $startTime,
+    'hours' => (int) $hours,
+    'fee' => $totalFee
+];
+
+// Remember the preferred court for 30 days
+setcookie('preferred_court', $courtId, [
+    'expires' => time() + (30 * 24 * 60 * 60),
+    'path' => '/',
+    'secure' => !empty($_SERVER['HTTPS'])
+        && $_SERVER['HTTPS'] !== 'off',
+    'httponly' => true,
+    'samesite' => 'Lax'
+]);
+
+// Redirect to cart after successful booking
+header('Location: cart.php');
+exit;
 
         } catch (InvalidArgumentException $exception) {
 
