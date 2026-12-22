@@ -2,7 +2,7 @@
 /*
  * Full Name: Sukminttra A/P Wirat
  * Student Reg. Number: 18DIT25F1099
- * Class: SW4 G3
+ * Class: DIT4D
  * Track & Group: Software & G3
  * Course: DFP40443 - Full Stack Web Development
  * Assessment: Practical Work 1
@@ -73,4 +73,4 @@ class FeeCalculator
 
         return round($totalFee, 2);
     }
-}
+} 
