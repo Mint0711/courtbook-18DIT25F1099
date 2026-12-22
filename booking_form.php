@@ -111,8 +111,6 @@ require_once __DIR__ . '/includes/header.php';
 
 <div class="container mt-4">
 
-    <h2>Book a Court</h2>
-
     <?php if (!empty($errors)): ?>
         <div class="alert alert-danger">
             <strong>Please correct the following errors:</strong>
