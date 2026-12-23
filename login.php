@@ -114,13 +114,36 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     <?php endif; ?>
 
-    <?php if ($remainingSeconds > 0): ?>
-        <div class="alert alert-warning">
-            Login blocked. Please wait
-            <strong><?= (int) ceil($remainingSeconds / 60) ?> minute(s)</strong>
-            (<?= (int) $remainingSeconds ?> seconds remaining).
-        </div>
-    <?php endif; ?>
+   <?php if ($remainingSeconds > 0): ?>
+    <div class="alert alert-warning">
+        Login blocked. Please wait
+        <strong id="remainingMinutes">
+            <?= (int) ceil($remainingSeconds / 60) ?> minute(s)
+        </strong>
+        (<span id="remainingSeconds"><?= (int) $remainingSeconds ?></span>
+        seconds remaining).
+    </div>
+
+    <script>
+        let remaining = <?= (int) $remainingSeconds ?>;
+
+        const secondsDisplay = document.getElementById('remainingSeconds');
+        const minutesDisplay = document.getElementById('remainingMinutes');
+
+        const countdown = setInterval(function () {
+            remaining--;
+
+            secondsDisplay.textContent = remaining;
+            minutesDisplay.textContent =
+                Math.ceil(remaining / 60) + ' minute(s)';
+
+            if (remaining <= 0) {
+                clearInterval(countdown);
+                window.location.reload();
+            }
+        }, 1000);
+    </script>
+<?php endif; ?>
 
     <form method="POST">
 
