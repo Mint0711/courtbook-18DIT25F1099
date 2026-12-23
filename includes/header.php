@@ -24,12 +24,20 @@
     <div class="container">
         <a class="navbar-brand" href="index.php">CourtBook</a>
         <div class="d-flex gap-3">
-            <!-- TODO: show Book, Cart and Log out only to users who have logged in -->
-            <a class="link-light" href="booking_form.php">Book</a>
-            <a class="link-light" href="cart.php">Cart</a>
-            <a class="link-light" href="logout.php">Log out</a>
-            <a class="link-light" href="login.php">Log in</a>
-        </div>
+
+    <?php if (!empty($_SESSION['userEmail'])): ?>
+
+        <a class="link-light" href="booking_form.php">Book</a>
+        <a class="link-light" href="cart.php">Cart</a>
+        <a class="link-light" href="logout.php">Log out</a>
+
+    <?php else: ?>
+
+        <a class="link-light" href="login.php">Log in</a>
+
+    <?php endif; ?>
+
+</div>
     </div>
 </nav>
 <main class="container py-4">
